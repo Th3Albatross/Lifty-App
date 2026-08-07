@@ -1,0 +1,21 @@
+package main
+
+import (
+	"backend/database"
+	"backend/router"
+
+	"github.com/labstack/echo"
+)
+
+func main() {
+	e := echo.New()
+	db := database.InitializeDB()
+
+	//e.Use(middleware.Recover())
+
+	router.InitializeEndpoints(e, db)
+
+	if err := e.Start(":8080"); err != nil {
+		panic(err)
+	}
+}
