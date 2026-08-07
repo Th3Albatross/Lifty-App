@@ -12,13 +12,13 @@ import (
 
 func InitializeDB() *sql.DB {
 	db, err := sql.Open("mysql", "root:root@/")
-	_, err = db.Exec("create database if not exists appdb;")
+	_, err = db.Exec("create database if not exists lifty_db;")
 	if err != nil {
 		panic(err)
 	}
 	db.Close()
 
-	db, err = sql.Open("mysql", "root:root@/appdb?multiStatements=true")
+	db, err = sql.Open("mysql", "root:root@/lifty_db?multiStatements=true")
 	if err != nil {
 		panic(err.(*mysql.MySQLError).Message)
 	}
@@ -28,6 +28,33 @@ func InitializeDB() *sql.DB {
 		id int primary key auto_increment,
 		username varchar(64) not null unique,
 		passwd binary(32) not null
+	);
+
+	create table if not exists artists (
+		id int primary key auto_increment,
+		artist_name varchar(64) not null
+	);
+
+	create table if not exists songs (
+		id int primary key auto_increment,
+		song_name varchar(64) not null
+	);
+
+	create table if not exists albums (
+		id int primary key auto_increment,
+		album_name varchar(64) not null
+	);
+
+	create table if not exists user_playlist (
+		id int primary key auto_increment,
+		user_id int not null,
+		song_id int not null,
+		artist_id int not null,
+		album_id int not null,
+		foreign key (user_id) references users(id) on delete cascade,
+		foreign key (song_id) references songs(id),
+		foreign key (artist_id) references artists(id),
+		foreign key (album_id) references albums(id)
 	);
 	`)
 

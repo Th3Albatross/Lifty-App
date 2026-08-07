@@ -8,7 +8,7 @@ import (
 	"github.com/labstack/echo"
 )
 
-type registerPayload struct {
+type credentialPayload struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
@@ -16,7 +16,7 @@ type registerPayload struct {
 func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 	// Register
 	handler.POST("/register", func(ctx echo.Context) error {
-		var p registerPayload
+		var p credentialPayload
 		if err := ctx.Bind(&p); err != nil {
 			ctx.JSON(http.StatusInternalServerError, map[string]any{
 				"status": 500,
@@ -46,6 +46,31 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 
 	// Login
 	handler.POST("/login", func(ctx echo.Context) error {
+		var p credentialPayload
+		if err := ctx.Bind(&p); err != nil {
+			ctx.JSON(http.StatusInternalServerError, map[string]any{
+				"status": 500,
+				"mesg":   err.Error(),
+			})
+
+			return err
+		}
+
+		valid, err := database.ChkUser(db, p.Username, p.Password)
+		if !valid {
+			ctx.JSON(http.StatusOK, map[string]any{
+				"status": 500,
+				"mesg":   err.Error(),
+			})
+
+			return err
+		}
+
+		ctx.JSON(http.StatusOK, map[string]any{
+			"status": 200,
+			"mesg":   "OK",
+		})
+
 		return nil
 	})
 }
