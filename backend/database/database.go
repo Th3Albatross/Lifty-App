@@ -32,29 +32,33 @@ func InitializeDB() *sql.DB {
 
 	create table if not exists artists (
 		id int primary key auto_increment,
-		artist_name varchar(64) not null
-	);
-
-	create table if not exists songs (
-		id int primary key auto_increment,
-		song_name varchar(64) not null
+		mbid char(36) not null unique,
+		artist_name varchar(255) not null
 	);
 
 	create table if not exists albums (
 		id int primary key auto_increment,
-		album_name varchar(64) not null
+		mbid char(36) not null unique,
+		release_date date null,
+		title varchar(255) not null
+	);
+
+	create table if not exists songs (
+		id int primary key auto_increment,
+		mbid char(36) not null unique,
+		title varchar(255) not null,
+		artist_id int,
+		album_id int,
+		foreign key (artist_id) references artists(id),
+		foreign key (album_id) references albums(id)
 	);
 
 	create table if not exists user_playlist (
 		id int primary key auto_increment,
 		user_id int not null,
 		song_id int not null,
-		artist_id int not null,
-		album_id int not null,
 		foreign key (user_id) references users(id) on delete cascade,
-		foreign key (song_id) references songs(id),
-		foreign key (artist_id) references artists(id),
-		foreign key (album_id) references albums(id)
+		foreign key (song_id) references songs(id)
 	);
 	`)
 
@@ -111,3 +115,4 @@ func DelUser(db *sql.DB, username string, password string) (bool, error) {
 
 	return false, err
 }
+
