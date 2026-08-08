@@ -36,21 +36,12 @@ func InitializeDB() *sql.DB {
 		artist_name varchar(255) not null
 	);
 
-	create table if not exists albums (
-		id int primary key auto_increment,
-		mbid char(36) not null unique,
-		release_date date null,
-		title varchar(255) not null
-	);
-
 	create table if not exists songs (
 		id int primary key auto_increment,
 		mbid char(36) not null unique,
 		title varchar(255) not null,
 		artist_id int,
-		album_id int,
-		foreign key (artist_id) references artists(id),
-		foreign key (album_id) references albums(id)
+		foreign key (artist_id) references artists(id)
 	);
 
 	create table if not exists user_playlist (

@@ -28,20 +28,17 @@ func NewApiState(db *sql.DB) *ApiState {
 	return s
 }
 
-func (s *ApiState) LookupMusicInfo() (err error) {
-	r := musicbrainzws2.SearchReleasesResult{}
+func (s *ApiState) LookupMusicInfo(title string) (err error) {
+	r := musicbrainzws2.SearchRecordingsResult{}
 
 	for attempts := 0;; attempts++ {
 		if attempts >= 3 {
 			return err
 		}
 
-		r, err = s.client.SearchReleases(s.ctx, musicbrainzws2.SearchFilter{
-			Query: "Bell Bottom",
+		r, err = s.client.SearchRecordings(s.ctx, musicbrainzws2.SearchFilter{
+			Query: title,
 		}, musicbrainzws2.Paginator{Offset: 0, Limit: 100})
-		/*r, err = s.client.SearchRecordings(s.ctx, musicbrainzws2.SearchFilter{
-			Query: "Bell Bottom",
-		}, musicbrainzws2.Paginator{Offset: 0, Limit: 100})*/
 
 		if err != nil {
 			switch err.(*musicbrainzws2.ClientError).StatusCode {
@@ -68,12 +65,6 @@ func (s *ApiState) LookupMusicInfo() (err error) {
 	}
 	defer startist.Close()
 
-	stalbum, err := tx.Prepare("insert ignore into albums(mbid, title, release_date) values (?, ?, ?)")
-	if err != nil {
-		return err
-	}
-	defer stalbum.Close()
-
 	stsong, err := tx.Prepare("insert ignore into songs(mbid, title, artist_id) values (?, ?, ?)")
 	if err != nil {
 		return err
@@ -86,11 +77,9 @@ func (s *ApiState) LookupMusicInfo() (err error) {
 	}
 	defer stsong.Close()
 
-	var artistId, albumId int
+	var artistId int
 
-	_ = albumId
-
-	for _, song := range r.Releases {
+	for _, song := range r.Recordings {
 		startist.Exec(song.ArtistCreditID, song.ArtistCredit.String())
 		stlid.QueryRow().Scan(&artistId)
 		stsong.Exec(song.ID, song.Title, artistId)
