@@ -11,8 +11,8 @@ import (
 
 type ApiState struct {
 	client *musicbrainzws2.Client
-	ctx context.Context
-	conn *sql.DB
+	ctx    context.Context
+	conn   *sql.DB
 }
 
 func NewApiState(db *sql.DB) *ApiState {
@@ -31,7 +31,7 @@ func NewApiState(db *sql.DB) *ApiState {
 func (s *ApiState) LookupMusicInfo(title string) (err error) {
 	r := musicbrainzws2.SearchRecordingsResult{}
 
-	for attempts := 0;; attempts++ {
+	for attempts := 0; ; attempts++ {
 		if attempts >= 3 {
 			return err
 		}
@@ -39,7 +39,6 @@ func (s *ApiState) LookupMusicInfo(title string) (err error) {
 		r, err = s.client.SearchRecordings(s.ctx, musicbrainzws2.SearchFilter{
 			Query: title,
 		}, musicbrainzws2.Paginator{Offset: 0, Limit: 100})
-
 		if err != nil {
 			switch err.(*musicbrainzws2.ClientError).StatusCode {
 			case http.StatusTooManyRequests:

@@ -9,12 +9,12 @@ import (
 	"github.com/labstack/echo"
 )
 
-func main() {
+func _main() {
 	s := api.NewApiState(database.InitializeDB())
-	fmt.Println(s.LookupMusicInfo())
+	fmt.Println(s.LookupMusicInfo("Fixing a hole"))
 }
 
-func _main() {
+func main() {
 	e := echo.New()
 	db := database.InitializeDB()
 
