@@ -18,6 +18,8 @@ type credentialPayload struct {
 
 type queryPayload struct {
 	SongTitle string `json:"song_title"`
+	Limit     int    `json:"limit"`
+	Page      int    `json:"page"`
 }
 
 func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
@@ -25,8 +27,8 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 	handler.POST("/register", func(ctx echo.Context) error {
 		var p credentialPayload
 		if err := ctx.Bind(&p); err != nil {
-			ctx.JSON(http.StatusInternalServerError, map[string]any{
-				"status": 500,
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
 				"mesg":   err.Error(),
 			})
 
@@ -35,8 +37,8 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 
 		err := database.AddUser(db, p.Username, p.Password)
 		if err != nil {
-			ctx.JSON(http.StatusOK, map[string]any{
-				"status": 500,
+			ctx.JSON(http.StatusInternalServerError, map[string]any{
+				"status": http.StatusInternalServerError,
 				"mesg":   err.Error(),
 			})
 
@@ -44,7 +46,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 		}
 
 		ctx.JSON(http.StatusOK, map[string]any{
-			"status": 200,
+			"status": http.StatusOK,
 			"mesg":   "OK",
 		})
 
@@ -55,8 +57,8 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 	handler.POST("/login", func(ctx echo.Context) error {
 		var p credentialPayload
 		if err := ctx.Bind(&p); err != nil {
-			ctx.JSON(http.StatusInternalServerError, map[string]any{
-				"status": 500,
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
 				"mesg":   err.Error(),
 			})
 
@@ -66,7 +68,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 		valid, err := database.ChkUser(db, p.Username, p.Password)
 		if !valid {
 			ctx.JSON(http.StatusInternalServerError, map[string]any{
-				"status": 500,
+				"status": http.StatusInternalServerError,
 				"mesg":   err.Error(),
 			})
 
@@ -74,7 +76,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 		}
 
 		ctx.JSON(http.StatusOK, map[string]any{
-			"status": 200,
+			"status": http.StatusOK,
 			"mesg":   "OK",
 		})
 
@@ -85,23 +87,33 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 	handler.GET("/query", func(ctx echo.Context) error {
 		var p queryPayload
 		if err := ctx.Bind(&p); err != nil {
-			ctx.JSON(http.StatusInternalServerError, map[string]any{
-				"status": 500,
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
 				"mesg":   err.Error(),
 				"result": nil,
 			})
 
 			return err
+		}
+
+		if p.Limit <= 0 || p.Limit > 100 {
+			ctx.JSON(http.StatusNotAcceptable, map[string]any{
+				"status": http.StatusNotAcceptable,
+				"mesg":   "Limit must be in range between 1 to 100!",
+				"result": nil,
+			})
+
+			return nil
 		}
 
 		rows, err := db.Query(`
 		select songs.mbid, songs.title, artists.mbid, artists.artist_name from songs 
 		inner join artists on songs.artist_id = artists.id 
-		where songs.title like ?
-		`, fmt.Sprintf("%s%%", p.SongTitle))
+		where songs.title like ? limit ? offset ?
+		`, fmt.Sprintf("%s%%", p.SongTitle), p.Limit, p.Page * p.Limit)
 		if err != nil {
 			ctx.JSON(http.StatusInternalServerError, map[string]any{
-				"status": 500,
+				"status": http.StatusInternalServerError,
 				"mesg":   err.Error(),
 				"result": nil,
 			})
@@ -109,9 +121,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 			return err
 		}
 
-		_ = rows.Err()
 		songs := []types.Song{}
-
 		for rows.Next() {
 			var s types.Song
 			rows.Scan(&s.Mbid, &s.Name, &s.Artist.Mbid, &s.Artist.Name)
@@ -119,7 +129,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 		}
 
 		ctx.JSON(http.StatusOK, map[string]any{
-			"status": 200,
+			"status": http.StatusOK,
 			"mesg":   "OK",
 			"result": songs,
 		})
