@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"backend/api"
 	"backend/database"
 	"backend/types"
 
@@ -22,7 +23,7 @@ type queryPayload struct {
 	Page      int    `json:"page"`
 }
 
-func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
+func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 	// Register
 	handler.POST("/register", func(ctx echo.Context) error {
 		var p credentialPayload
@@ -106,12 +107,12 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 			return nil
 		}
 
-		rows, err := db.Query(`
-		select songs.mbid, songs.title, artists.mbid, artists.artist_name from songs 
-		inner join artists on songs.artist_id = artists.id 
-		where songs.title like ? limit ? offset ?
-		`, fmt.Sprintf("%s%%", p.SongTitle), p.Limit, p.Page * p.Limit)
-		if err != nil {
+		var exists int
+		if err := db.QueryRow(`
+		select exists (
+			select 1 from songs where title like ?
+		)
+		`, fmt.Sprintf("%s%%", p.SongTitle)).Scan(&exists); err != nil {
 			ctx.JSON(http.StatusInternalServerError, map[string]any{
 				"status": http.StatusInternalServerError,
 				"mesg":   err.Error(),
@@ -122,10 +123,40 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB) {
 		}
 
 		songs := []types.Song{}
-		for rows.Next() {
-			var s types.Song
-			rows.Scan(&s.Mbid, &s.Name, &s.Artist.Mbid, &s.Artist.Name)
-			songs = append(songs, s)
+		if exists == 0 {
+			var err error
+			songs, err = api.LookupMusicInfoReturn(p.SongTitle, p.Limit)
+			if err != nil {
+				ctx.JSON(http.StatusInternalServerError, map[string]any{
+					"status": http.StatusInternalServerError,
+					"mesg":   err.Error(),
+					"result": nil,
+				})
+
+				return err
+			}
+		} else {
+			rows, err := db.Query(`
+			select songs.mbid, songs.title, artists.mbid, artists.artist_name from songs 
+			inner join artists on songs.artist_id = artists.id 
+			where songs.title like ? limit ? offset ?
+			`, fmt.Sprintf("%s%%", p.SongTitle), p.Limit, p.Page*p.Limit)
+			if err != nil {
+				ctx.JSON(http.StatusInternalServerError, map[string]any{
+					"status": http.StatusInternalServerError,
+					"mesg":   err.Error(),
+					"result": nil,
+				})
+
+				return err
+			}
+
+			for rows.Next() {
+				var s types.Song
+				rows.Scan(&s.Mbid, &s.Name, &s.Artist.Mbid, &s.Artist.Name)
+				songs = append(songs, s)
+			}
+
 		}
 
 		ctx.JSON(http.StatusOK, map[string]any{

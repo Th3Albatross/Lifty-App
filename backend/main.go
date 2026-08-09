@@ -17,10 +17,11 @@ func _main() {
 func main() {
 	e := echo.New()
 	db := database.InitializeDB()
+	api := api.NewApiState(db)
 
 	//e.Use(middleware.Recover())
 
-	router.InitializeEndpoints(e, db)
+	router.InitializeEndpoints(e, db, api)
 
 	if err := e.Start(":8080"); err != nil {
 		panic(err)
