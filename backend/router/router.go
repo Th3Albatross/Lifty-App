@@ -125,7 +125,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 		songs := []types.Song{}
 		if exists == 0 {
 			var err error
-			songs, err = api.LookupMusicInfoReturn(p.SongTitle, p.Limit)
+			songs, err = api.LookupMusicInfoReturn(p.SongTitle, p.Limit, p.Page)
 			if err != nil {
 				ctx.JSON(http.StatusInternalServerError, map[string]any{
 					"status": http.StatusInternalServerError,
