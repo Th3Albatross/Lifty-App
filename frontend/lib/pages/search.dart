@@ -18,10 +18,20 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final searchController = TextEditingController();
 
-  List<Song> songs = [];
-  bool loading = false;
+  static const int limit = 25;
 
-  Future<void> searchSongs() async {
+  List<Song> songs = [];
+
+  int currentPage = 0;
+
+  bool loading = false;
+  bool hasNextPage = false;
+
+  Future<void> searchSongs({bool resetPage = true}) async {
+    if (resetPage) {
+      currentPage = 0;
+    }
+
     setState(() {
       loading = true;
     });
@@ -29,12 +39,18 @@ class _SearchPageState extends State<SearchPage> {
     try {
       final result = await querySongs(
         searchController.text,
-        20,
-        0,
+        limit,
+        currentPage,
       );
+
+      if (!mounted) return;
 
       setState(() {
         songs = result;
+
+        // If we received 25 songs, there might be another page.
+        // If we received less than 25, this is the last page.
+        hasNextPage = result.length == limit;
       });
     } catch (e) {
       if (!mounted) return;
@@ -53,6 +69,26 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  void nextPage() {
+    if (!hasNextPage || loading) return;
+
+    setState(() {
+      currentPage++;
+    });
+
+    searchSongs(resetPage: false);
+  }
+
+  void previousPage() {
+    if (currentPage == 0 || loading) return;
+
+    setState(() {
+      currentPage--;
+    });
+
+    searchSongs(resetPage: false);
+  }
+
   @override
   void dispose() {
     searchController.dispose();
@@ -63,24 +99,24 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-	  title: const Text('Search Songs'),
-	  actions: [
-	    IconButton(
-	      icon: const Icon(Icons.library_music),
-	      tooltip: 'My Playlist',
-	      onPressed: () {
-		Navigator.push(
-		  context,
-		  MaterialPageRoute(
-		    builder: (context) => PlaylistPage(
-		      userId: widget.userId,
-		    ),
-		  ),
-		);
-	      },
-	    ),
-	  ],
-	),
+        title: const Text('Search Songs'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.library_music),
+            tooltip: 'My Playlist',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PlaylistPage(
+                    userId: widget.userId,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -109,46 +145,90 @@ class _SearchPageState extends State<SearchPage> {
 
             const SizedBox(height: 16),
 
-            if (loading)
-              const CircularProgressIndicator(),
-
             Expanded(
-              child: ListView.builder(
-                itemCount: songs.length,
-                itemBuilder: (context, index) {
-                  final song = songs[index];
+              child: loading
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    )
+                  : songs.isEmpty
+                      ? const Center(
+                          child: Text('No songs found'),
+                        )
+                      : ListView.builder(
+                          itemCount: songs.length,
+                          itemBuilder: (context, index) {
+                            final song = songs[index];
 
-                  return ListTile(
-		      title: Text(song.name),
-		      subtitle: Text(song.artist.name),
-		      trailing: IconButton(
-			icon: const Icon(Icons.add),
-			tooltip: 'Add to playlist',
-			onPressed: () async {
-			  try {
-			    await playlistAdd(widget.userId, song.mbid);
+                            return ListTile(
+                              title: Text(song.name),
+                              subtitle: Text(song.artist.name),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.add),
+                                tooltip: 'Add to playlist',
+                                onPressed: () async {
+                                  try {
+                                    await playlistAdd(
+                                      widget.userId,
+                                      song.mbid,
+                                    );
 
-			    if (!mounted) return;
+                                    if (!mounted) return;
 
-			    ScaffoldMessenger.of(context).showSnackBar(
-			      SnackBar(
-				content: Text('${song.name} added to playlist'),
-			      ),
-			    );
-			  } catch (e) {
-			    if (!mounted) return;
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '${song.name} added to playlist',
+                                        ),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (!mounted) return;
 
-			    ScaffoldMessenger.of(context).showSnackBar(
-			      SnackBar(
-				content: Text(e.toString()),
-			      ),
-			    );
-			  }
-			},
-		      ),
-		    );
-                },
-              ),
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(e.toString()),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                        ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FilledButton(
+                  onPressed: currentPage > 0 && !loading
+                      ? previousPage
+                      : null,
+                  child: const Text('Previous'),
+                ),
+
+                const SizedBox(width: 16),
+
+                Text(
+                  'Page ${currentPage + 1}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(width: 16),
+
+                FilledButton(
+                  onPressed: hasNextPage && !loading
+                      ? nextPage
+                      : null,
+                  child: const Text('Next'),
+                ),
+              ],
             ),
           ],
         ),
