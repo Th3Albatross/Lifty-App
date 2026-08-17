@@ -18,9 +18,9 @@ type credentialPayload struct {
 }
 
 type queryPayload struct {
-	SongTitle string `json:"song_title"`
-	Limit     int    `json:"limit"`
-	Page      int    `json:"page"`
+	SongTitle string `query:"song_title" query:"title"`
+	Limit     int    `query:"limit"`
+	Page      int    `query:"page"`
 }
 
 type addPlaylistPayload struct {
