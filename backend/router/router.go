@@ -23,6 +23,11 @@ type queryPayload struct {
 	Page      int    `json:"page"`
 }
 
+type addPlaylistPayload struct {
+	UserId int    `json:"userid"`
+	Mbid   string `json:"mbid"`
+}
+
 func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 	// Register
 	handler.POST("/register", func(ctx echo.Context) error {
@@ -66,7 +71,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 			return err
 		}
 
-		valid, err := database.ChkUser(db, p.Username, p.Password)
+		valid, userId, err := database.ChkUser(db, p.Username, p.Password)
 		if !valid {
 			ctx.JSON(http.StatusInternalServerError, map[string]any{
 				"status": http.StatusInternalServerError,
@@ -79,6 +84,9 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 		ctx.JSON(http.StatusOK, map[string]any{
 			"status": http.StatusOK,
 			"mesg":   "OK",
+			"result": map[string]int{
+				"userid": userId,
+			},
 		})
 
 		return nil
@@ -122,9 +130,10 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 			return err
 		}
 
-		songs := []types.Song{}
+		var songs []types.Song
+		var err error
+
 		if exists == 0 {
-			var err error
 			songs, err = api.LookupMusicInfoReturn(p.SongTitle, p.Limit, p.Page)
 			if err != nil {
 				ctx.JSON(http.StatusInternalServerError, map[string]any{
@@ -136,11 +145,7 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 				return err
 			}
 		} else {
-			rows, err := db.Query(`
-			select songs.mbid, songs.title, artists.mbid, artists.artist_name from songs 
-			inner join artists on songs.artist_id = artists.id 
-			where songs.title like ? limit ? offset ?
-			`, fmt.Sprintf("%s%%", p.SongTitle), p.Limit, p.Page*p.Limit)
+			songs, err = database.QuerySongs(db, p.SongTitle, p.Limit, p.Page)
 			if err != nil {
 				ctx.JSON(http.StatusInternalServerError, map[string]any{
 					"status": http.StatusInternalServerError,
@@ -151,18 +156,68 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 				return err
 			}
 
-			for rows.Next() {
-				var s types.Song
-				rows.Scan(&s.Mbid, &s.Name, &s.Artist.Mbid, &s.Artist.Name)
-				songs = append(songs, s)
-			}
-
 		}
 
 		ctx.JSON(http.StatusOK, map[string]any{
 			"status": http.StatusOK,
 			"mesg":   "OK",
 			"result": songs,
+		})
+
+		return nil
+	})
+
+	handler.POST("/playlist_add", func(ctx echo.Context) error {
+		var p addPlaylistPayload
+
+		if err := ctx.Bind(&p); err != nil {
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
+				"mesg":   err.Error(),
+			})
+			return err
+		}
+
+		err := database.AddToPlaylist(db, p.UserId, p.Mbid)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, map[string]any{
+				"status": http.StatusInternalServerError,
+				"mesg":   err.Error(),
+			})
+			return err
+		}
+
+		ctx.JSON(http.StatusOK, map[string]any{
+			"status": http.StatusOK,
+			"mesg":   "OK",
+		})
+
+		return nil
+	})
+
+	handler.POST("/playlist_del", func(ctx echo.Context) error {
+		var p addPlaylistPayload
+
+		if err := ctx.Bind(&p); err != nil {
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
+				"mesg":   err.Error(),
+			})
+			return err
+		}
+
+		err := database.DelFromPlaylist(db, p.UserId, p.Mbid)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, map[string]any{
+				"status": http.StatusInternalServerError,
+				"mesg":   err.Error(),
+			})
+			return err
+		}
+
+		ctx.JSON(http.StatusOK, map[string]any{
+			"status": http.StatusOK,
+			"mesg":   "OK",
 		})
 
 		return nil

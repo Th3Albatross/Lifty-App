@@ -81,7 +81,7 @@ func (s *ApiState) LookupMusicInfoReturn(title string, limit, page int) (songs [
 	var artistId int
 
 	for i, song := range r.Recordings {
-		if limit > i && i > page*limit {
+		if limit > i && i >= page*limit {
 			songs = append(songs, types.Song{
 				Mbid: string(song.ID),
 				Name: song.Title,
