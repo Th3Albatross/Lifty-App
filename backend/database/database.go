@@ -132,6 +132,49 @@ func QuerySongs(db *sql.DB, songTitle string, limit, page int) (songs []types.So
 	return songs, nil
 }
 
+func QueryPlaylist(db *sql.DB, userId, limit, page int) ([]types.Song, error) {
+	rows, err := db.Query(`
+		select
+			songs.mbid,
+			songs.title,
+			artists.mbid,
+			artists.artist_name
+		from user_playlist
+		inner join songs on user_playlist.song_id = songs.id
+		inner join artists on songs.artist_id = artists.id
+		where user_playlist.user_id = ?
+		limit ? offset ?
+	`, userId, limit, page*limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	songs := []types.Song{}
+
+	for rows.Next() {
+		var s types.Song
+
+		err := rows.Scan(
+			&s.Mbid,
+			&s.Name,
+			&s.Artist.Mbid,
+			&s.Artist.Name,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		songs = append(songs, s)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return songs, nil
+}
+
 func AddToPlaylist(db *sql.DB, userId int, mbid string) error {
 	var songId int
 
