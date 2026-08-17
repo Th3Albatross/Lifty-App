@@ -18,9 +18,15 @@ type credentialPayload struct {
 }
 
 type queryPayload struct {
-	SongTitle string `json:"song_title"`
-	Limit     int    `json:"limit"`
-	Page      int    `json:"page"`
+	SongTitle string `query:"song_title" query:"title"`
+	Limit     int    `query:"limit"`
+	Page      int    `query:"page"`
+}
+
+type queryPlaylistPayload struct {
+	UserId int `query:"userid"`
+	Limit  int `query:"limit"`
+	Page   int `query:"page"`
 }
 
 type addPlaylistPayload struct {
@@ -29,7 +35,6 @@ type addPlaylistPayload struct {
 }
 
 func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
-	// Register
 	handler.POST("/register", func(ctx echo.Context) error {
 		var p credentialPayload
 		if err := ctx.Bind(&p); err != nil {
@@ -59,7 +64,6 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 		return nil
 	})
 
-	// Login
 	handler.POST("/login", func(ctx echo.Context) error {
 		var p credentialPayload
 		if err := ctx.Bind(&p); err != nil {
@@ -92,7 +96,6 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 		return nil
 	})
 
-	// Query
 	handler.GET("/query", func(ctx echo.Context) error {
 		var p queryPayload
 		if err := ctx.Bind(&p); err != nil {
@@ -167,9 +170,48 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 		return nil
 	})
 
+	handler.GET("/playlist_query", func(ctx echo.Context) error {
+		var p queryPlaylistPayload
+		if err := ctx.Bind(&p); err != nil {
+			ctx.JSON(http.StatusBadRequest, map[string]any{
+				"status": http.StatusBadRequest,
+				"mesg":   err.Error(),
+			})
+			return err
+		}
+
+		if p.Limit <= 0 || p.Limit > 100 {
+			ctx.JSON(http.StatusNotAcceptable, map[string]any{
+				"status": http.StatusNotAcceptable,
+				"mesg":   "Limit must be in range between 1 to 100!",
+				"result": nil,
+			})
+
+			return nil
+		}
+
+		songs, err := database.QueryPlaylist(db, p.UserId, p.Limit, p.Page)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, map[string]any{
+				"status": http.StatusInternalServerError,
+				"mesg":   err.Error(),
+				"result": nil,
+			})
+
+			return err
+		}
+
+		ctx.JSON(http.StatusOK, map[string]any{
+			"status": http.StatusOK,
+			"mesg":   "OK",
+			"result": songs,
+		})
+
+		return nil
+	})
+
 	handler.POST("/playlist_add", func(ctx echo.Context) error {
 		var p addPlaylistPayload
-
 		if err := ctx.Bind(&p); err != nil {
 			ctx.JSON(http.StatusBadRequest, map[string]any{
 				"status": http.StatusBadRequest,
@@ -197,7 +239,6 @@ func InitializeEndpoints(handler *echo.Echo, db *sql.DB, api *api.ApiState) {
 
 	handler.POST("/playlist_del", func(ctx echo.Context) error {
 		var p addPlaylistPayload
-
 		if err := ctx.Bind(&p); err != nil {
 			ctx.JSON(http.StatusBadRequest, map[string]any{
 				"status": http.StatusBadRequest,
