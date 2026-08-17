@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'playlist.dart';
 import '../api.dart';
 import '../models/song.dart';
 
@@ -62,8 +63,24 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Search Songs'),
-      ),
+	  title: const Text('Search Songs'),
+	  actions: [
+	    IconButton(
+	      icon: const Icon(Icons.library_music),
+	      tooltip: 'My Playlist',
+	      onPressed: () {
+		Navigator.push(
+		  context,
+		  MaterialPageRoute(
+		    builder: (context) => PlaylistPage(
+		      userId: widget.userId,
+		    ),
+		  ),
+		);
+	      },
+	    ),
+	  ],
+	),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -102,9 +119,34 @@ class _SearchPageState extends State<SearchPage> {
                   final song = songs[index];
 
                   return ListTile(
-                    title: Text(song.name),
-                    subtitle: Text(song.artist.name),
-                  );
+		      title: Text(song.name),
+		      subtitle: Text(song.artist.name),
+		      trailing: IconButton(
+			icon: const Icon(Icons.add),
+			tooltip: 'Add to playlist',
+			onPressed: () async {
+			  try {
+			    await playlistAdd(widget.userId, song.mbid);
+
+			    if (!mounted) return;
+
+			    ScaffoldMessenger.of(context).showSnackBar(
+			      SnackBar(
+				content: Text('${song.name} added to playlist'),
+			      ),
+			    );
+			  } catch (e) {
+			    if (!mounted) return;
+
+			    ScaffoldMessenger.of(context).showSnackBar(
+			      SnackBar(
+				content: Text(e.toString()),
+			      ),
+			    );
+			  }
+			},
+		      ),
+		    );
                 },
               ),
             ),

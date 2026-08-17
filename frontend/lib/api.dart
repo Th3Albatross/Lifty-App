@@ -72,3 +72,68 @@ Future<List<Song>> querySongs(
       .toList();
 }
 
+
+Future<List<Song>> playlistQuery(
+  int userId,
+  int limit,
+  int page,
+) async {
+  final uri = Uri.parse('$baseUrl/playlist_query').replace(
+    queryParameters: {
+      'userid': userId.toString(),
+      'limit': limit.toString(),
+      'page': page.toString(),
+    },
+  );
+
+  final response = await http.get(uri);
+  final data = jsonDecode(response.body);
+
+  if (response.statusCode != 200) {
+    throw Exception(data['mesg'] ?? 'Failed to load playlist');
+  }
+
+  final List<dynamic> result = data['result'];
+
+  return result
+      .map((song) => Song.fromJson(song))
+      .toList();
+}
+
+Future<void> playlistAdd(int userId, String mbid) async {
+  final response = await http.post(
+    Uri.parse('$baseUrl/playlist_add'),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'userid': userId,
+      'mbid': mbid,
+    }),
+  );
+
+  final data = jsonDecode(response.body);
+
+  if (response.statusCode != 200) {
+    throw Exception(data['mesg'] ?? 'Failed to add song');
+  }
+}
+
+Future<void> playlistDelete(int userId, String mbid) async {
+  final response = await http.post(
+    Uri.parse('$baseUrl/playlist_del'),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({
+      'userid': userId,
+      'mbid': mbid,
+    }),
+  );
+
+  final data = jsonDecode(response.body);
+
+  if (response.statusCode != 200) {
+    throw Exception(data['mesg'] ?? 'Failed to delete song');
+  }
+}
